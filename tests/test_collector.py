@@ -236,6 +236,44 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(result["tier"], 3)
         self.assertEqual(result["aspnet_version"], "4.0.30319")
 
+    def test_crawl_keeps_stronger_nemesiis_clue_from_error_page(self):
+        def respond(request):
+            if request.url.path == "/":
+                return httpx.Response(200, headers={"Server": "Microsoft-IIS/10.0"},
+                                      text='<a href="/error.aspx">Error</a>', request=request)
+            if request.url.path == "/error.aspx":
+                return httpx.Response(404, headers={"Content-Type": "text/html"},
+                                      text="<title>Server Error in '/' Application.</title>",
+                                      request=request)
+            return httpx.Response(404, request=request)
+
+        with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+            result = collect_site("https://owned.example/", client=client,
+                                  alpn_probe=lambda url: True, crawl=True, max_pages=4)
+        self.assertEqual(result["url"], "https://owned.example/")
+        self.assertEqual(result["tier"], 2)
+        self.assertEqual(result["nemesiis_label"], "Review patch")
+        self.assertEqual(result["nemesiis_evidence_url"], "https://owned.example/error.aspx")
+        self.assertTrue(result["nemesiis_classic"])
+
+    def test_crawl_keeps_version_from_linked_error_on_h1_site(self):
+        def respond(request):
+            if request.url.path == "/":
+                return httpx.Response(200, headers={"Server": "Microsoft-IIS/10.0"},
+                                      text='<a href="/error.aspx">Error</a>', request=request)
+            if request.url.path == "/error.aspx":
+                return httpx.Response(404, headers={"X-AspNet-Version": "4.0.30319"},
+                                      request=request)
+            return httpx.Response(404, request=request)
+
+        with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+            result = collect_site("https://owned.example/", client=client,
+                                  alpn_probe=lambda url: False, crawl=True, max_pages=4)
+        self.assertEqual(result["tier"], 1)
+        self.assertEqual(result["nemesiis_label"], "Review patch")
+        self.assertEqual(result["aspnet_version"], "4.0.30319")
+        self.assertEqual(result["nemesiis_evidence_url"], "https://owned.example/error.aspx")
+
 
 if __name__ == "__main__":
     unittest.main()

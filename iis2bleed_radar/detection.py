@@ -13,6 +13,8 @@ class PageSignals(HTMLParser):
         self.generators: set[str] = set()
         self.script_text: list[str] = []
         self._in_script = False
+        self.title_text: list[str] = []
+        self._in_title = False
 
     def handle_starttag(self, tag: str, attributes: list[tuple[str, str | None]]) -> None:
         attrs = {name.lower(): (value or "") for name, value in attributes}
@@ -20,6 +22,8 @@ class PageSignals(HTMLParser):
             self.hidden_names.add(attrs.get("name", "").upper())
         if tag == "script":
             self._in_script = True
+        if tag == "title":
+            self._in_title = True
         if tag in ("script", "link", "img"):
             path = attrs.get("src") or attrs.get("href")
             if path:
@@ -30,10 +34,14 @@ class PageSignals(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag == "script":
             self._in_script = False
+        if tag == "title":
+            self._in_title = False
 
     def handle_data(self, data: str) -> None:
         if self._in_script:
             self.script_text.append(data[:100_000])
+        if self._in_title:
+            self.title_text.append(data[:1_000])
 
 
 def _headers(values: dict) -> dict[str, str]:
@@ -50,6 +58,23 @@ FRAMEWORK_COOKIE = re.compile(
     r"(?:^|[\s,])(ASP\.NET_SessionId|\.ASPXAUTH|\.ASPXANONYMOUS|__AntiXsrfToken)=",
     re.IGNORECASE,
 )
+
+# Diagnostic text adapted from Cytadel-Cyber/nemesiis-checker. Only responses
+# Radar already collected are inspected; no diagnostic paths are requested.
+CLASSIC_ERROR_TITLE = re.compile(r"Server Error in '[^']*' Application\.?", re.IGNORECASE)
+CLASSIC_ERROR_BODY = (
+    (re.compile(r"potentially dangerous Request\.Path", re.IGNORECASE),
+     "ASP.NET request validation error"),
+    (re.compile(r"invalid (?:webresource|script resource) request", re.IGNORECASE),
+     "ASP.NET resource handler error"),
+    (re.compile(r"Trace Error|trace\.axd.{0,80}(?:disabled|not enabled)",
+                re.IGNORECASE | re.DOTALL), "ASP.NET trace handler error"),
+    (re.compile(r"System\.Web\.Http(?:Exception|Runtime)", re.IGNORECASE),
+     "System.Web type in an error response"),
+    (re.compile(r"ASP\.NET\s+Version:\s*\d+(?:\.\d+){2,3}", re.IGNORECASE),
+     "ASP.NET error footer"),
+)
+HANDLER_PATH = re.compile(r"\.(?:aspx|ashx|asmx|axd|svc)$", re.IGNORECASE)
 
 
 def assess_response(observation: dict) -> dict:
@@ -156,6 +181,41 @@ def assess_response(observation: dict) -> dict:
         webforms = True
         framework = True
 
+    nemesiis_classic = framework
+    if not aspnet_version and not aspnet_mvc_version and not framework:
+        title = " ".join(page.title_text).strip()
+        html = str(observation.get("html") or "")[:524_288] if read_page else ""
+        error_status = isinstance(observation.get("status"), int) and 400 <= observation["status"] < 600
+        if error_status and CLASSIC_ERROR_TITLE.fullmatch(title):
+            nemesiis_classic = True
+            add("nemesiis_classic", "strong", "Classic ASP.NET error page title observed")
+        elif error_status:
+            matches = [detail for pattern, detail in CLASSIC_ERROR_BODY if pattern.search(html)]
+            if len(matches) >= 2:
+                nemesiis_classic = True
+                for detail in matches:
+                    add("nemesiis_classic", "strong", detail)
+            elif matches:
+                generic_aspnet = True
+                add("aspnet_generic", "weak", matches[0] + " in an error response")
+        if not nemesiis_classic:
+            if HANDLER_PATH.search(path):
+                generic_aspnet = True
+                add("aspnet_generic", "weak", "Observed page uses an ASP.NET handler path")
+            if any(resource.endswith(("/webresource.axd", "/scriptresource.axd"))
+                   for resource in page.resource_paths):
+                generic_aspnet = True
+                add("aspnet_generic", "weak", "Page links to ASP.NET resource handlers")
+            for source, suffix in header_sources:
+                location = source.get("location", "")
+                try:
+                    location_path = urlsplit(location).path
+                except ValueError:
+                    continue
+                if HANDLER_PATH.search(location_path):
+                    generic_aspnet = True
+                    add("aspnet_generic", "weak", "Redirect points to an ASP.NET handler" + suffix)
+
     origin_ambiguous = bool(observation.get("origin_ambiguous"))
     if origin_ambiguous:
         add("origin_ambiguous", "caveat", "Protocol from edge to IIS origin is unknown")
@@ -176,9 +236,9 @@ def assess_response(observation: dict) -> dict:
 
     if observation.get("error"):
         nemesiis_tier, nemesiis_label = 0, "Check failed"
-    elif iis and framework:
+    elif iis and nemesiis_classic:
         nemesiis_tier, nemesiis_label = 3, "Review patch"
-    elif framework:
+    elif nemesiis_classic:
         nemesiis_tier, nemesiis_label = 2, "ASP.NET; IIS unconfirmed"
     elif iis and generic_aspnet:
         nemesiis_tier, nemesiis_label = 1, "Possible ASP.NET"
@@ -201,6 +261,7 @@ def assess_response(observation: dict) -> dict:
         "protocols_verified": protocols,
         "h3_advertised": any(item["signal"] == "h3_advertised" for item in evidence),
         "aspnet_framework": framework,
+        "nemesiis_classic": nemesiis_classic,
         "aspnet_version": aspnet_version,
         "aspnet_mvc_version": aspnet_mvc_version,
         "web_forms": webforms,

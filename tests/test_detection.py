@@ -72,6 +72,70 @@ class DetectionTests(unittest.TestCase):
         self.assertEqual(result["nemesiis_label"], "Possible ASP.NET")
         self.assertEqual(MainWindow._row_values(None, result)[4], "Possible")
 
+    def test_classic_error_page_clarifies_nemesiis_without_a_version_header(self):
+        result = assess_response({
+            "url": "https://owned.example/",
+            "status": 500,
+            "headers": {"Server": "Microsoft-IIS/10.0"},
+            "http_version": "2",
+            "html": "<title>Server Error in '/' Application.</title>",
+        })
+        self.assertEqual(result["nemesiis_label"], "Review patch")
+        self.assertTrue(result["nemesiis_classic"])
+        self.assertEqual(result["aspnet_version"], "")
+        self.assertEqual(result["tier"], 2)
+        self.assertEqual(MainWindow._row_values(None, result)[4], "Framework")
+        self.assertTrue(any(item["signal"] == "nemesiis_classic"
+                            for item in result["evidence"]))
+
+    def test_one_error_phrase_is_a_weak_clue(self):
+        observation = {
+            "url": "https://owned.example/",
+            "headers": {"Server": "Microsoft-IIS/10.0"},
+            "html": "<p>invalid webresource request</p>",
+        }
+        error = assess_response({**observation, "status": 404})
+        article = assess_response({**observation, "status": 200})
+        hidden = assess_response({**observation, "status": 404, "read_page": False})
+        titled_article = assess_response({**observation, "status": 200,
+                                          "html": "<title>Server Error in '/' Application explained</title>"})
+        self.assertEqual(error["nemesiis_label"], "Possible ASP.NET")
+        self.assertEqual(article["nemesiis_label"], "IIS only")
+        self.assertEqual(hidden["nemesiis_label"], "IIS only")
+        self.assertEqual(titled_article["nemesiis_label"], "IIS only")
+
+    def test_two_error_markers_confirm_classic_aspnet(self):
+        result = assess_response({
+            "url": "https://owned.example/",
+            "status": 404,
+            "headers": {"Server": "Microsoft-IIS/10.0"},
+            "html": "<p>invalid webresource request</p><p>System.Web.HttpException</p>",
+        })
+        self.assertEqual(result["nemesiis_label"], "Review patch")
+        self.assertTrue(result["nemesiis_classic"])
+
+    def test_error_title_on_successful_article_is_not_framework(self):
+        result = assess_response({
+            "url": "https://owned.example/article",
+            "status": 200,
+            "headers": {"Server": "Microsoft-IIS/10.0"},
+            "html": "<title>Server Error in '/' Application.</title>",
+        })
+        self.assertEqual(result["nemesiis_label"], "IIS only")
+
+    def test_handler_path_and_redirect_are_weak_clues(self):
+        for extra in ({"url": "https://owned.example/login.aspx"},
+                      {"headers": {"Server": "Microsoft-IIS/10.0",
+                                   "Location": "/login.aspx"}}):
+            with self.subTest(extra=extra):
+                result = assess_response({
+                    "url": "https://owned.example/",
+                    "headers": {"Server": "Microsoft-IIS/10.0"},
+                    **extra,
+                })
+                self.assertEqual(result["nemesiis_label"], "Possible ASP.NET")
+                self.assertFalse(result["nemesiis_classic"])
+
     def test_framework_header_without_iis_needs_origin_review(self):
         result = assess_response({
             "url": "https://owned.example/",

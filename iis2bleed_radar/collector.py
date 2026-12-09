@@ -22,7 +22,7 @@ from .site_identity import describe_site
 
 
 MAX_BODY = 262_144
-USER_AGENT = "IIS2Bleed-Radar/1.1.0 (passive technology review)"
+USER_AGENT = "IIS2Bleed-Radar/1.1.1 (passive technology review)"
 
 
 class RequestPacer:
@@ -167,6 +167,7 @@ def _linked_pages(client: httpx.Client, first: dict, best: dict,
                   pacer: RequestPacer | None, read_page: bool,
                   max_pages: int, proceed) -> dict:
     origin = first["url"]
+    nemesiis_source = best
     first_page = SimpleNamespace(url=origin, headers=first["headers"], text=first["html"])
     try:
         pending = list(dict.fromkeys(
@@ -200,6 +201,11 @@ def _linked_pages(client: httpx.Client, first: dict, best: dict,
             urlsplit(origin).netloc else False)
         combined["read_page"] = read_page
         candidate = _assessed(combined, connect_ip)
+        if (candidate["nemesiis_tier"], bool(candidate["aspnet_version"]),
+                bool(candidate["aspnet_mvc_version"])) > (
+                nemesiis_source["nemesiis_tier"], bool(nemesiis_source["aspnet_version"]),
+                bool(nemesiis_source["aspnet_mvc_version"])):
+            nemesiis_source = candidate
         version_count = sum(bool(candidate[field]) for field in
                             ("aspnet_version", "aspnet_mvc_version"))
         best_version_count = sum(bool(best[field]) for field in
@@ -217,6 +223,21 @@ def _linked_pages(client: httpx.Client, first: dict, best: dict,
                     text=observed["html"]), origin))
             except ValueError:
                 pass
+    best["nemesiis_tier"] = nemesiis_source["nemesiis_tier"]
+    best["nemesiis_label"] = nemesiis_source["nemesiis_label"]
+    best["nemesiis_classic"] = nemesiis_source["nemesiis_classic"]
+    best["aspnet_version"] = best["aspnet_version"] or nemesiis_source["aspnet_version"]
+    best["aspnet_mvc_version"] = (best["aspnet_mvc_version"] or
+                                  nemesiis_source["aspnet_mvc_version"])
+    best["aspnet_framework"] = best["aspnet_framework"] or nemesiis_source["aspnet_framework"]
+    best["web_forms"] = best["web_forms"] or nemesiis_source["web_forms"]
+    if nemesiis_source is not best:
+        best["nemesiis_evidence_url"] = nemesiis_source["url"]
+        best["nemesiis_evidence"] = [
+            item for item in nemesiis_source["evidence"]
+            if item["signal"] in ("aspnet_framework", "aspnet_generic", "web_forms",
+                                  "aspnet_resources", "nemesiis_classic")
+        ]
     best["entry_url"] = origin
     best["pages_checked"] = len(seen)
     best["crawl_partial"] = bool(set(pending) - seen)

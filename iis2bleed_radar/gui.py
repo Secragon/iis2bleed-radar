@@ -684,7 +684,7 @@ class MainWindow(QMainWindow):
         mvc_version = result.get("aspnet_mvc_version", "")
         if result["web_forms"]:
             aspnet = "Web Forms"
-        elif result["aspnet_framework"]:
+        elif result["aspnet_framework"] or result.get("nemesiis_classic"):
             aspnet = "Framework"
         elif generic:
             aspnet = "Possible"
