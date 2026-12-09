@@ -1,11 +1,13 @@
 <div align="center">
   <img src="iis2bleed_radar/app-icon.png" alt="IIS2Bleed Radar icon" width="112">
   <h1>IIS2Bleed Radar</h1>
-  <p>Find IIS websites. Prioritize the ones that need a closer look.</p>
+  <p>Find IIS websites and prioritize exposure to IIS2Bleed and NemesIIS.</p>
   <p><a href="https://github.com/Secragon/iis2bleed-radar/releases/latest">Download for Windows or Linux</a> · <a href="docs/TECHNICAL.md">How detection works</a> · <a href="docs/VALIDATION.md">Validation</a></p>
 </div>
 
 IIS2Bleed Radar is a desktop asset discovery and exposure triage tool for **IIS2Bleed (CVE-2026-145705)** and **NemesIIS (CVE-2026-142748)** platform review. Enter a domain, IP address or URL and review the websites it finds. The scanner uses ordinary web responses, DNS and TLS signals to identify IIS, HTTP/2 or HTTP/3, ASP.NET and Web Forms. It does **not** send a vulnerability trigger or claim to prove patch status.
+
+**NemesIIS detection:** Radar identifies public signs of IIS and classic ASP.NET, then assigns a risk priority in a dedicated **NemesIIS** column. This assessment is independent of HTTP/2 and HTTP/3. It flags assets for patch verification; public responses cannot establish whether the vulnerability is exploitable or the host is patched.
 
 ![Illustrative scan of example.test in IIS2Bleed Radar](assets/app-preview.png)
 
