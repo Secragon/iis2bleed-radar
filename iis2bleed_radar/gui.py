@@ -71,7 +71,7 @@ TIER_COLORS = {
     0: ("#f2f3f6", "#6e7683"),
 }
 
-TABLE_COLUMNS_CLOSED = {1: 75, 2: 105, 3: 155, 4: 145, 5: 190}
+TABLE_COLUMNS_CLOSED = {1: 75, 2: 105, 3: 155, 4: 210, 5: 190}
 TABLE_COLUMNS_DRAWER = {1: 60, 2: 68, 3: 105, 4: 90, 5: 110}
 
 
@@ -671,9 +671,24 @@ class MainWindow(QMainWindow):
             version = result.get("http_version", "")
             protocols.append(f"{version} observed" if version else "—")
         generic = any(item["signal"] == "aspnet_generic" for item in result["evidence"])
-        aspnet = ("Web Forms" if result["web_forms"] else
-                  "Framework" if result["aspnet_framework"] else
-                  "Possible" if generic else "—")
+        aspnet_version = result.get("aspnet_version", "")
+        mvc_version = result.get("aspnet_mvc_version", "")
+        if result["web_forms"]:
+            aspnet = "Web Forms"
+            if aspnet_version:
+                aspnet += f" · ASP.NET {aspnet_version}"
+        elif aspnet_version:
+            aspnet = f"ASP.NET {aspnet_version}"
+        elif mvc_version:
+            aspnet = "ASP.NET"
+        elif result["aspnet_framework"]:
+            aspnet = "Framework"
+        elif generic:
+            aspnet = "Possible"
+        else:
+            aspnet = "—"
+        if mvc_version:
+            aspnet += f" · MVC {mvc_version}" if aspnet != "ASP.NET" else f" MVC {mvc_version}"
         status = result.get("http_status")
         address = result["url"] + (f" [IP {result['connect_ip']}]" if result.get("connect_ip") else "")
         return [address, str(status) if status is not None else "—",

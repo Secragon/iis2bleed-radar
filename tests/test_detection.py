@@ -1,6 +1,7 @@
 import unittest
 
 from iis2bleed_radar import assess_response
+from iis2bleed_radar.gui import MainWindow
 
 
 class DetectionTests(unittest.TestCase):
@@ -40,6 +41,31 @@ class DetectionTests(unittest.TestCase):
             "http_version": "HTTP/2",
         })
         self.assertEqual(result["tier"], 3)
+        self.assertEqual(result["aspnet_version"], "4.0.30319")
+        self.assertEqual(MainWindow._row_values(None, result)[4], "ASP.NET 4.0.30319")
+        self.assertIn("4.0.30319", result["evidence"][2]["detail"])
+
+    def test_mvc_version_is_shown_separately_from_aspnet_version(self):
+        result = assess_response({
+            "url": "https://owned.example/",
+            "headers": {"Server": "Microsoft-IIS/10.0", "X-AspNet-Version": "4.0.30319",
+                        "X-AspNetMvc-Version": "5.2.9"},
+            "http_version": "2",
+            "html": '<input type="hidden" name="__VIEWSTATE">',
+        })
+        self.assertEqual(result["aspnet_mvc_version"], "5.2.9")
+        self.assertEqual(MainWindow._row_values(None, result)[4],
+                         "Web Forms · ASP.NET 4.0.30319 · MVC 5.2.9")
+
+    def test_untrusted_version_value_is_not_displayed(self):
+        result = assess_response({
+            "url": "https://owned.example/",
+            "headers": {"X-AspNet-Version": "4.0\nInjected: value"},
+            "http_version": "1.1",
+        })
+        self.assertTrue(result["aspnet_framework"])
+        self.assertEqual(result["aspnet_version"], "")
+        self.assertNotIn("Injected", str(result))
 
     def test_iis_and_h3_without_aspnet(self):
         result = assess_response({

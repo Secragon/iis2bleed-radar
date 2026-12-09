@@ -22,7 +22,7 @@ from .site_identity import describe_site
 
 
 MAX_BODY = 262_144
-USER_AGENT = "IIS2Bleed-Radar/1.0 (passive technology review)"
+USER_AGENT = "IIS2Bleed-Radar/1.0.1 (passive technology review)"
 
 
 class RequestPacer:
@@ -197,7 +197,13 @@ def _linked_pages(client: httpx.Client, first: dict, best: dict,
             urlsplit(origin).netloc else False)
         combined["read_page"] = read_page
         candidate = _assessed(combined, connect_ip)
-        if candidate["tier"] > best["tier"]:
+        version_count = sum(bool(candidate[field]) for field in
+                            ("aspnet_version", "aspnet_mvc_version"))
+        best_version_count = sum(bool(best[field]) for field in
+                                 ("aspnet_version", "aspnet_mvc_version"))
+        if (candidate["tier"] > best["tier"] or
+                (candidate["tier"] == best["tier"] and observed["status"] == 200 and
+                 version_count > best_version_count)):
             best = candidate
         if observed["status"] == 429:
             break

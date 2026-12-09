@@ -1,6 +1,7 @@
 """Classify already-collected HTTP evidence without triggering CVE-2026-145705."""
 
 from html.parser import HTMLParser
+import re
 from urllib.parse import urlsplit
 
 
@@ -37,6 +38,12 @@ class PageSignals(HTMLParser):
 
 def _headers(values: dict) -> dict[str, str]:
     return {str(key).lower(): str(value) for key, value in values.items()}
+
+
+def _reported_version(value: str) -> str:
+    """Keep only a short numeric version from an untrusted response header."""
+    version = value.strip()
+    return version if re.fullmatch(r"\d{1,5}(?:\.\d{1,5}){1,3}", version) else ""
 
 
 def assess_response(observation: dict) -> dict:
@@ -86,12 +93,16 @@ def assess_response(observation: dict) -> dict:
         add("h3_advertised", "weak", "Alt-Svc advertises H3; negotiation was not verified")
 
     framework = False
+    aspnet_version = _reported_version(headers.get("x-aspnet-version", ""))
+    aspnet_mvc_version = _reported_version(headers.get("x-aspnetmvc-version", ""))
     if headers.get("x-aspnet-version"):
         framework = True
-        add("aspnet_framework", "strong", "X-AspNet-Version reports classic ASP.NET")
+        detail = "X-AspNet-Version reports classic ASP.NET"
+        add("aspnet_framework", "strong", f"{detail} {aspnet_version}" if aspnet_version else detail)
     if headers.get("x-aspnetmvc-version"):
         framework = True
-        add("aspnet_framework", "strong", "X-AspNetMvc-Version reports ASP.NET MVC")
+        detail = "X-AspNetMvc-Version reports ASP.NET MVC"
+        add("aspnet_framework", "strong", f"{detail} {aspnet_mvc_version}" if aspnet_mvc_version else detail)
     if "asp.net_sessionid" in headers.get("set-cookie", "").lower():
         framework = True
         add("aspnet_framework", "medium", "ASP.NET session cookie observed")
@@ -153,6 +164,8 @@ def assess_response(observation: dict) -> dict:
         "protocols_verified": protocols,
         "h3_advertised": any(item["signal"] == "h3_advertised" for item in evidence),
         "aspnet_framework": framework,
+        "aspnet_version": aspnet_version,
+        "aspnet_mvc_version": aspnet_mvc_version,
         "web_forms": webforms,
         "origin_ambiguous": origin_ambiguous,
         "evidence": evidence,

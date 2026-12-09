@@ -194,6 +194,24 @@ class CollectorTests(unittest.TestCase):
         self.assertTrue(all("outside.example" not in url for url in requested))
         self.assertTrue(all(urlsplit(url).hostname == "owned.example" for url in requested))
 
+    def test_crawl_keeps_reported_version_from_later_page(self):
+        def respond(request):
+            if request.url.path == "/":
+                return httpx.Response(200, headers={"Server": "Microsoft-IIS/10.0",
+                                                    "Set-Cookie": "ASP.NET_SessionId=test",
+                                                    "Content-Type": "text/html"},
+                                      text='<a href="/app.aspx">App</a>', request=request)
+            if request.url.path == "/app.aspx":
+                return httpx.Response(200, headers={"X-AspNet-Version": "4.0.30319"},
+                                      text="App", request=request)
+            return httpx.Response(404, request=request)
+
+        with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+            result = collect_site("https://owned.example/", client=client,
+                                  alpn_probe=lambda url: True, crawl=True, max_pages=4)
+        self.assertEqual(result["tier"], 3)
+        self.assertEqual(result["aspnet_version"], "4.0.30319")
+
 
 if __name__ == "__main__":
     unittest.main()
