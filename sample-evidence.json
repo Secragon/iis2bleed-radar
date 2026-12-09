@@ -1,0 +1,29 @@
+{
+  "observations": [
+    {
+      "url": "https://forms.example.test/Default.aspx",
+      "status": 200,
+      "headers": {"Server": "Microsoft-IIS/10.0"},
+      "http_version": "2",
+      "html": "<form><input type=\"hidden\" name=\"__VIEWSTATE\" value=\"\"></form>"
+    },
+    {
+      "url": "https://portal.example.test/",
+      "status": 200,
+      "headers": {"Server": "Microsoft-IIS/10.0", "X-AspNet-Version": "4.0.30319"},
+      "http_version": "2"
+    },
+    {
+      "url": "https://files.example.test/",
+      "status": 200,
+      "headers": {"Server": "Microsoft-IIS/10.0"},
+      "http_version": "3"
+    },
+    {
+      "url": "https://legacy.example.test/",
+      "status": 200,
+      "headers": {"Server": "Microsoft-IIS/10.0", "Alt-Svc": "h3=\":443\""},
+      "http_version": "1.1"
+    }
+  ]
+}

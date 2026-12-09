@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "iis2bleed-radar"
+version = "1.0.0"
+description = "Passive IIS, HTTP/2/3 and ASP.NET exposure radar"
+requires-python = ">=3.11"
+dependencies = ["PySide6>=6.8,<7", "httpx>=0.28,<1", "dnspython>=2.7,<3", "cryptography>=48,<51", "aioquic>=1.9.3,<2"]
+
+[project.optional-dependencies]
+build = ["pyinstaller>=6.16,<7"]
+
+[project.gui-scripts]
+iis2bleed-radar = "iis2bleed_radar.gui:main"
+
+[tool.setuptools.packages.find]
+include = ["iis2bleed_radar*"]
+
+[tool.setuptools.package-data]
+iis2bleed_radar = ["*.ico", "*.png", "subdomains.txt"]
