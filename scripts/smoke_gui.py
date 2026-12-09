@@ -27,6 +27,9 @@ def main() -> None:
         })]
         window.refresh_results()
         assert window.table.rowCount() == 1
+        assert window.table.columnCount() == 7
+        assert window.table.item(0, 5).text() == "High risk — Web Forms"
+        assert window.table.item(0, 6).text() == "Review patch"
         assert window.metric_label.text() == "IIS sites 1/1"
         window.show()
         QTimer.singleShot(200, window.close)

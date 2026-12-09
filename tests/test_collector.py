@@ -133,6 +133,30 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(result["url"], "https://www.owned.example/")
         self.assertEqual(result["tier"], 1)
 
+    def test_in_scope_redirect_keeps_aspnet_header_clues(self):
+        visited = []
+
+        def respond(request):
+            visited.append(str(request.url))
+            if request.url.path == "/":
+                return httpx.Response(302, headers={
+                    "Server": "Microsoft-IIS/10.0", "Location": "/login",
+                    "Set-Cookie": ".ASPXAUTH=opaque; Path=/",
+                    "X-AspNet-Version": "4.0.30319",
+                }, request=request)
+            return httpx.Response(200, headers={"Server": "Microsoft-IIS/10.0",
+                                                "X-Powered-By": "ASP.NET"}, request=request)
+
+        with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+            result = collect_site("https://owned.example/", client=client,
+                                  alpn_probe=lambda url: False)
+        self.assertEqual(visited, ["https://owned.example/", "https://owned.example/login"])
+        self.assertTrue(result["aspnet_framework"])
+        self.assertEqual(result["aspnet_version"], "4.0.30319")
+        self.assertEqual(result["nemesiis_label"], "Review patch")
+        self.assertTrue(any("on redirect" in item["detail"] for item in result["evidence"]))
+        self.assertNotIn("opaque", str(result))
+
     def test_pinned_ip_keeps_original_host_header_and_site_name(self):
         requests = []
 

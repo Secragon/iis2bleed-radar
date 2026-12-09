@@ -71,8 +71,15 @@ TIER_COLORS = {
     0: ("#f2f3f6", "#6e7683"),
 }
 
-TABLE_COLUMNS_CLOSED = {1: 75, 2: 105, 3: 155, 4: 210, 5: 190}
-TABLE_COLUMNS_DRAWER = {1: 60, 2: 68, 3: 105, 4: 90, 5: 110}
+NEMESIIS_COLORS = {
+    3: ("#fce9df", "#914c31"),
+    2: ("#fff0e3", "#965328"),
+    1: ("#fff4d8", "#8b681e"),
+    0: ("#f2f3f6", "#6e7683"),
+}
+
+TABLE_COLUMNS_CLOSED = {1: 65, 2: 85, 3: 150, 4: 180, 5: 170, 6: 175}
+TABLE_COLUMNS_DRAWER = {1: 55, 2: 65, 3: 100, 4: 115, 5: 110, 6: 120}
 
 
 class ScanThread(QThread):
@@ -357,9 +364,9 @@ class MainWindow(QMainWindow):
         search_row.addWidget(self.search, 1)
         result_layout.addLayout(search_row)
 
-        self.table = QTableWidget(0, 6)
+        self.table = QTableWidget(0, 7)
         self.table.setHorizontalHeaderLabels(
-            ["Address", "HTTP", "IIS", "Protocols", "ASP.NET", "Result"]
+            ["Address", "HTTP", "IIS", "Protocols", "ASP.NET", "IIS2Bleed", "NemesIIS"]
         )
         self.table.setAlternatingRowColors(True)
         self.table.setShowGrid(False)
@@ -640,7 +647,8 @@ class MainWindow(QMainWindow):
         query = self.search.text().lower().strip()
         grouped = group_site_results(self.results)
         visible = [r for r in grouped if query in r["url"].lower() or
-                   query in r["label"].lower() or any(
+                   query in r["label"].lower() or
+                   query in r.get("nemesiis_label", "").lower() or any(
                        query in url.lower() for url in r.get("variants", ()))]
         identified = sorted((r for r in visible if r["iis"]),
                             key=lambda r: (-r["tier"], r["url"]))
@@ -652,7 +660,7 @@ class MainWindow(QMainWindow):
         if other and self.show_other.isChecked():
             header_row = self.table.rowCount()
             self.table.insertRow(header_row)
-            self.table.setSpan(header_row, 0, 1, 6)
+            self.table.setSpan(header_row, 0, 1, 7)
             header = QTableWidgetItem("Other discovered sites · IIS not detected")
             header.setBackground(QColor("#edf1f8"))
             header.setForeground(QColor("#526176"))
@@ -670,7 +678,8 @@ class MainWindow(QMainWindow):
         if not protocols:
             version = result.get("http_version", "")
             protocols.append(f"{version} observed" if version else "—")
-        generic = any(item["signal"] == "aspnet_generic" for item in result["evidence"])
+        generic = any(item["signal"] == "aspnet_generic" for item in
+                      result.get("nemesiis_evidence", result["evidence"]))
         aspnet_version = result.get("aspnet_version", "")
         mvc_version = result.get("aspnet_mvc_version", "")
         if result["web_forms"]:
@@ -690,7 +699,7 @@ class MainWindow(QMainWindow):
         address = result["url"] + (f" [IP {result['connect_ip']}]" if result.get("connect_ip") else "")
         return [address, str(status) if status is not None else "—",
                 "Detected" if result["iis"] else "—", " · ".join(protocols),
-                aspnet, result["label"]]
+                aspnet, result["label"], result.get("nemesiis_label", "Unconfirmed")]
 
     def _add_row(self, result: dict) -> None:
         row = self.table.rowCount()
@@ -701,6 +710,11 @@ class MainWindow(QMainWindow):
             cell.setToolTip(value)
             if col == 5:
                 background, foreground = TIER_COLORS[result["tier"]]
+            elif col == 6:
+                background, foreground = NEMESIIS_COLORS[result.get("nemesiis_tier", 0)]
+            else:
+                background = foreground = None
+            if background is not None:
                 cell.setBackground(QColor(background))
                 cell.setForeground(QColor(foreground))
                 font = cell.font()
@@ -723,7 +737,14 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(dialog)
         details = QPlainTextEdit()
         details.setReadOnly(True)
-        lines = [result["url"], result["label"], "", "Evidence:"]
+        lines = [result["url"], "IIS2Bleed: " + result["label"],
+                 "NemesIIS: " + result.get("nemesiis_label", "Unconfirmed"), "", "Evidence:"]
+        if (result.get("nemesiis_evidence_url") and
+                result["nemesiis_evidence_url"] != result["url"]):
+            lines.extend(["NemesIIS evidence from: " + result["nemesiis_evidence_url"], ""])
+            lines.extend(f"• {item['detail']} ({item['strength']})"
+                         for item in result.get("nemesiis_evidence", ()))
+            lines.append("")
         if result.get("pages_checked"):
             lines.extend(["", f"Pages checked: {result['pages_checked']}"])
             if result.get("entry_url") and result["entry_url"] != result["url"]:
@@ -737,9 +758,9 @@ class MainWindow(QMainWindow):
         lines.extend(f"• {item['detail']} ({item['strength']})" for item in result["evidence"])
         if not result["evidence"]:
             lines.append("• No IIS or ASP.NET evidence on the observed page")
-        if result.get("aspnet_version") or result.get("aspnet_mvc_version"):
-            lines.extend(["", "Reported ASP.NET versions do not establish NemesIIS patch status."
-                          " Confirm the System.Web.dll build on the server."])
+        lines.extend(["", "NemesIIS is a platform review cue, not a vulnerability verdict."
+                      " Public headers cannot establish patch status; confirm the System.Web.dll"
+                      " build on the server."])
         if result.get("error"):
             lines.extend(["", "Error: " + result["error"]])
         lines.extend(["", result["limitation"]])
@@ -789,7 +810,8 @@ class MainWindow(QMainWindow):
             else:
                 with Path(path).open("w", encoding="utf-8-sig", newline="") as handle:
                     writer = csv.writer(handle)
-                    writer.writerow(["Address", "HTTP", "IIS", "Protocols", "ASP.NET", "Result"])
+                    writer.writerow(["Address", "HTTP", "IIS", "Protocols", "ASP.NET",
+                                     "IIS2Bleed", "NemesIIS"])
                     writer.writerows(self._row_values(result) for result in group_site_results(self.results))
         except OSError as exc:
             QMessageBox.warning(self, "Export failed", str(exc))

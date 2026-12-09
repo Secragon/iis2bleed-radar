@@ -46,6 +46,12 @@ def _reported_version(value: str) -> str:
     return version if re.fullmatch(r"\d{1,5}(?:\.\d{1,5}){1,3}", version) else ""
 
 
+FRAMEWORK_COOKIE = re.compile(
+    r"(?:^|[\s,])(ASP\.NET_SessionId|\.ASPXAUTH|\.ASPXANONYMOUS|__AntiXsrfToken)=",
+    re.IGNORECASE,
+)
+
+
 def assess_response(observation: dict) -> dict:
     """Return an exposure tier from a previously captured HTTP response.
 
@@ -93,21 +99,37 @@ def assess_response(observation: dict) -> dict:
         add("h3_advertised", "weak", "Alt-Svc advertises H3; negotiation was not verified")
 
     framework = False
-    aspnet_version = _reported_version(headers.get("x-aspnet-version", ""))
-    aspnet_mvc_version = _reported_version(headers.get("x-aspnetmvc-version", ""))
-    if headers.get("x-aspnet-version"):
-        framework = True
-        detail = "X-AspNet-Version reports classic ASP.NET"
-        add("aspnet_framework", "strong", f"{detail} {aspnet_version}" if aspnet_version else detail)
-    if headers.get("x-aspnetmvc-version"):
-        framework = True
-        detail = "X-AspNetMvc-Version reports ASP.NET MVC"
-        add("aspnet_framework", "strong", f"{detail} {aspnet_mvc_version}" if aspnet_mvc_version else detail)
-    if "asp.net_sessionid" in headers.get("set-cookie", "").lower():
-        framework = True
-        add("aspnet_framework", "medium", "ASP.NET session cookie observed")
-    if "asp.net" in headers.get("x-powered-by", "").lower():
-        add("aspnet_generic", "weak", "X-Powered-By reports ASP.NET")
+    header_sources = [(headers, "")]
+    header_sources.extend((_headers(value), " on redirect")
+                          for value in observation.get("redirect_headers", ())[:3])
+    aspnet_version = ""
+    aspnet_mvc_version = ""
+    seen_cookies = set()
+    generic_aspnet = False
+    for source, suffix in header_sources:
+        version_value = source.get("x-aspnet-version", "")
+        mvc_value = source.get("x-aspnetmvc-version", "")
+        if version_value:
+            framework = True
+            reported = _reported_version(version_value)
+            aspnet_version = aspnet_version or reported
+            detail = "X-AspNet-Version reports classic ASP.NET" + suffix
+            add("aspnet_framework", "strong", f"{detail} {reported}" if reported else detail)
+        if mvc_value:
+            framework = True
+            reported = _reported_version(mvc_value)
+            aspnet_mvc_version = aspnet_mvc_version or reported
+            detail = "X-AspNetMvc-Version reports ASP.NET MVC" + suffix
+            add("aspnet_framework", "strong", f"{detail} {reported}" if reported else detail)
+        for match in FRAMEWORK_COOKIE.finditer(source.get("set-cookie", "")):
+            cookie = match.group(1).lower()
+            if cookie not in seen_cookies:
+                seen_cookies.add(cookie)
+                framework = True
+                add("aspnet_framework", "medium", f"ASP.NET cookie observed{suffix}: {cookie}")
+        if "asp.net" in source.get("x-powered-by", "").lower() and not generic_aspnet:
+            generic_aspnet = True
+            add("aspnet_generic", "weak", "X-Powered-By reports ASP.NET" + suffix)
 
     viewstate = "__VIEWSTATE" in page.hidden_names
     eventvalidation = "__EVENTVALIDATION" in page.hidden_names
@@ -152,6 +174,19 @@ def assess_response(observation: dict) -> dict:
     else:
         tier, label = 0, "Unconfirmed"
 
+    if observation.get("error"):
+        nemesiis_tier, nemesiis_label = 0, "Check failed"
+    elif iis and framework:
+        nemesiis_tier, nemesiis_label = 3, "Review patch"
+    elif framework:
+        nemesiis_tier, nemesiis_label = 2, "ASP.NET; IIS unconfirmed"
+    elif iis and generic_aspnet:
+        nemesiis_tier, nemesiis_label = 1, "Possible ASP.NET"
+    elif iis:
+        nemesiis_tier, nemesiis_label = 0, "IIS only"
+    else:
+        nemesiis_tier, nemesiis_label = 0, "Unconfirmed"
+
     return {
         "url": url,
         "http_status": observation.get("status"),
@@ -159,6 +194,8 @@ def assess_response(observation: dict) -> dict:
         "error": observation.get("error") or "",
         "tier": tier,
         "label": label,
+        "nemesiis_tier": nemesiis_tier,
+        "nemesiis_label": nemesiis_label,
         "iis": iis,
         "http_sys": http_sys,
         "protocols_verified": protocols,

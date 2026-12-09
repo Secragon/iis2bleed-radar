@@ -44,6 +44,41 @@ class DetectionTests(unittest.TestCase):
         self.assertEqual(result["aspnet_version"], "4.0.30319")
         self.assertEqual(MainWindow._row_values(None, result)[4], "Framework (4.0.30319)")
         self.assertIn("4.0.30319", result["evidence"][2]["detail"])
+        self.assertEqual(result["nemesiis_label"], "Review patch")
+        self.assertEqual(MainWindow._row_values(None, result)[-1], "Review patch")
+
+    def test_framework_auth_cookies_from_normal_response(self):
+        for cookie in (".ASPXAUTH", ".ASPXANONYMOUS", "__AntiXsrfToken"):
+            with self.subTest(cookie=cookie):
+                result = assess_response({
+                    "url": "https://owned.example/",
+                    "headers": {"Server": "Microsoft-IIS/10.0",
+                                "Set-Cookie": f"session=other; Path=/, {cookie}=opaque; Path=/"},
+                    "http_version": "1.1",
+                })
+                self.assertTrue(result["aspnet_framework"])
+                self.assertEqual(result["nemesiis_label"], "Review patch")
+                self.assertEqual(MainWindow._row_values(None, result)[4], "Framework")
+                self.assertEqual(result["tier"], 1)
+
+    def test_unrelated_cookie_does_not_confirm_framework(self):
+        result = assess_response({
+            "url": "https://owned.example/",
+            "headers": {"Server": "Microsoft-IIS/10.0", "X-Powered-By": "ASP.NET",
+                        "Set-Cookie": "OtherAuth=opaque; Path=/"},
+            "http_version": "2",
+        })
+        self.assertFalse(result["aspnet_framework"])
+        self.assertEqual(result["nemesiis_label"], "Possible ASP.NET")
+        self.assertEqual(MainWindow._row_values(None, result)[4], "Possible")
+
+    def test_framework_header_without_iis_needs_origin_review(self):
+        result = assess_response({
+            "url": "https://owned.example/",
+            "headers": {"X-AspNet-Version": "4.0.30319"},
+            "http_version": "2",
+        })
+        self.assertEqual(result["nemesiis_label"], "ASP.NET; IIS unconfirmed")
 
     def test_mvc_version_is_shown_separately_from_aspnet_version(self):
         result = assess_response({

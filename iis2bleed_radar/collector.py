@@ -22,7 +22,7 @@ from .site_identity import describe_site
 
 
 MAX_BODY = 262_144
-USER_AGENT = "IIS2Bleed-Radar/1.0.2 (passive technology review)"
+USER_AGENT = "IIS2Bleed-Radar/1.1.0 (passive technology review)"
 
 
 class RequestPacer:
@@ -76,6 +76,7 @@ def _normal_page(client: httpx.Client, url: str,
                  scope_roots: tuple[str, ...], connect_ip: str | None = None,
                  pacer: RequestPacer | None = None) -> dict:
     redirects = []
+    redirect_headers = []
     for hop in range(4):
       if pacer:
           pacer.wait(url)
@@ -90,6 +91,7 @@ def _normal_page(client: httpx.Client, url: str,
             redirects.append(str(next_url))
             if (not connect_ip and hop < 3 and next_url.scheme in ("http", "https") and
                     _within_roots(next_url.host, scope_roots)):
+                redirect_headers.append(dict(response.headers))
                 url = str(next_url)
                 continue
             blocked_redirect = not _within_roots(next_url.host, scope_roots)
@@ -115,6 +117,7 @@ def _normal_page(client: httpx.Client, url: str,
             "http_version": response.http_version,
             "origin_ambiguous": edge,
             "redirects": redirects,
+            "redirect_headers": redirect_headers,
             "redirect_outside_scope": blocked_redirect,
         }
         truncated = len(body) >= MAX_BODY

@@ -5,7 +5,7 @@
   <p><a href="https://github.com/Secragon/iis2bleed-radar/releases/latest">Download for Windows or Linux</a> · <a href="docs/TECHNICAL.md">How detection works</a> · <a href="docs/VALIDATION.md">Validation</a></p>
 </div>
 
-IIS2Bleed Radar is a desktop asset discovery and exposure triage tool for **CVE-2026-145705**. Enter a domain, IP address or URL and review the websites it finds. The scanner uses ordinary web responses, DNS and TLS signals to identify IIS, HTTP/2 or HTTP/3, ASP.NET and Web Forms. It does **not** send a vulnerability trigger or claim to prove patch status.
+IIS2Bleed Radar is a desktop asset discovery and exposure triage tool for **IIS2Bleed (CVE-2026-145705)** and **NemesIIS (CVE-2026-142748)** platform review. Enter a domain, IP address or URL and review the websites it finds. The scanner uses ordinary web responses, DNS and TLS signals to identify IIS, HTTP/2 or HTTP/3, ASP.NET and Web Forms. It does **not** send a vulnerability trigger or claim to prove patch status.
 
 ![Illustrative scan of example.test in IIS2Bleed Radar](assets/app-preview.png)
 
@@ -25,10 +25,10 @@ Download from the [latest release](https://github.com/Secragon/iis2bleed-radar/r
 1. **Enter a domain, IP address or URL.** A bare domain checks its normal web ports. A full URL retains its protocol, port, path and query.
 2. **Find websites.** Public host indexes, certificate transparency, TLS certificate names, homepage links and DNS names supply candidates. DNS and ordinary HTTP requests establish which candidates respond. Additional ports, deeper DNS discovery and checking every resolved IP are separate options.
 3. **Read public signals.** Radar recognizes the `Microsoft-IIS` server header, negotiates HTTP/2 with standard TLS ALPN, and reads bounded page markup for ASP.NET and Web Forms clues. When `Alt-Svc` advertises H3 on the same host, a standard QUIC handshake can confirm `h3` without an HTTP request. Otherwise the column says **H3 advertised**.
-4. **Review the result.** The table shows **Address | HTTP | IIS | Protocols | ASP.NET | Result**. When the response reports `X-AspNet-Version` or `X-AspNetMvc-Version`, the ASP.NET column, details and exports include the reported version. Double-click a row to see its evidence and limitations. Related HTTP/HTTPS and apex/`www` views are grouped when the observed pages support one website identity.
+4. **Review the result.** The table shows **Address | HTTP | IIS | Protocols | ASP.NET | IIS2Bleed | NemesIIS**. When the response reports `X-AspNet-Version` or `X-AspNetMvc-Version`, the ASP.NET column, details and exports include the reported version. Double-click a row to see its evidence and limitations. Related HTTP/HTTPS and apex/`www` views are grouped when the observed pages support one website identity.
 5. **Filter and export.** Search results, show or hide other sites, review the separate **Journal** drawer, and save CSV or JSON results. **More options** controls discovery depth, H2/H3 negotiation, TLS checks, same-site page reads, concurrency and request pacing.
 
-| Result | Meaning |
+| IIS2Bleed | Meaning |
 | --- | --- |
 | **High risk — Web Forms** | IIS, verified H2/H3 and Web Forms clues were seen on the observed path. Prioritize host-side patch review. |
 | **Elevated risk — ASP.NET** | IIS, verified H2/H3 and classic ASP.NET clues were seen. Review the Windows patch and application configuration. |
@@ -36,7 +36,9 @@ Download from the [latest release](https://github.com/Secragon/iis2bleed-radar/r
 | **IIS detected** | An IIS response was seen, but the affected protocol was not verified on that endpoint. |
 | **Unconfirmed** | The public response did not establish IIS exposure; it does not prove that the origin is unaffected. |
 
-These are **review priorities, not vulnerability verdicts**. A proxy or CDN can hide the origin server and its protocol. Missing headers or page markers can produce an unconfirmed result, and a patched server can still display IIS, HTTP/2 and ASP.NET. A reported ASP.NET version is not the Windows or `System.Web.dll` patch version, so it cannot establish NemesIIS patch status. The scanner cannot read Windows update state or private configuration from a public website. See [the technical guide](docs/TECHNICAL.md) for precise rules.
+The **NemesIIS** column is independent of HTTP/2 and HTTP/3. **Review patch** means the observed response shows both IIS and classic ASP.NET evidence, such as a framework version header, an ASP.NET authentication/session cookie, or Web Forms markup. Signals from already-followed in-scope redirects count too. **Possible ASP.NET** means only a generic `X-Powered-By: ASP.NET` hint was seen. **IIS only** means IIS was observed without a classic ASP.NET clue on the checked page. **ASP.NET; IIS unconfirmed** means a classic ASP.NET clue was seen but IIS was not established. These labels describe visible technology, not NemesIIS vulnerability or patch status.
+
+These are **review priorities, not vulnerability verdicts**. A proxy or CDN can hide the origin server and its protocol. Missing headers or page markers can produce an unconfirmed result, and a patched server can still display IIS, HTTP/2 and ASP.NET. A reported ASP.NET version is not the Windows or `System.Web.dll` patch version, so it cannot establish NemesIIS patch status. The scanner cannot read Windows update state or private configuration from a public website. The [NemesIIS checker](https://github.com/offseq/nemesiis-check) may find additional signals because it sends several ordinary GET requests to distinct paths; Radar does not make those extra detection requests. See [the technical guide](docs/TECHNICAL.md) for precise rules.
 
 ## Build from source
 

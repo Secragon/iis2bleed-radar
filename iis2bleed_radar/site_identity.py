@@ -150,6 +150,20 @@ def group_site_results(results):
                 urlsplit(result.get("url") or "").scheme == "https",
             ))
             display = representative.copy()
+            nemesiis_source = max(cluster, key=lambda result: (
+                result.get("nemesiis_tier", 0),
+                bool(result.get("aspnet_version")),
+                bool(result.get("aspnet_mvc_version")),
+            ))
+            display["nemesiis_tier"] = nemesiis_source.get("nemesiis_tier", 0)
+            display["nemesiis_label"] = nemesiis_source.get("nemesiis_label", "Unconfirmed")
+            display["nemesiis_evidence_url"] = nemesiis_source.get("url", "")
+            display["nemesiis_evidence"] = [item for item in nemesiis_source.get("evidence", ())
+                                            if item.get("signal") in ("aspnet_framework", "aspnet_generic",
+                                                                      "web_forms", "aspnet_resources")]
+            for field in ("aspnet_framework", "aspnet_version", "aspnet_mvc_version", "web_forms"):
+                if field in nemesiis_source:
+                    display[field] = nemesiis_source[field]
             display["variants"] = sorted({member.get("url", "") for member in cluster})
             groups.append(display)
     return groups
