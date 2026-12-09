@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "iis2bleed-radar"
-version = "1.1.1"
+version = "1.1.2"
 description = "Passive IIS, HTTP/2/3 and ASP.NET exposure radar"
 requires-python = ">=3.11"
 dependencies = ["PySide6>=6.8,<7", "httpx>=0.28,<1", "dnspython>=2.7,<3", "cryptography>=48,<51", "aioquic>=1.9.3,<2"]

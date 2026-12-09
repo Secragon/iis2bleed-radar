@@ -72,14 +72,14 @@ TIER_COLORS = {
 }
 
 NEMESIIS_COLORS = {
-    3: ("#fce9df", "#914c31"),
+    3: ("#f9e3e9", "#8d2544"),
     2: ("#fff0e3", "#965328"),
     1: ("#fff4d8", "#8b681e"),
     0: ("#f2f3f6", "#6e7683"),
 }
 
-TABLE_COLUMNS_CLOSED = {1: 65, 2: 85, 3: 150, 4: 180, 5: 170, 6: 175}
-TABLE_COLUMNS_DRAWER = {1: 55, 2: 65, 3: 100, 4: 115, 5: 110, 6: 120}
+TABLE_COLUMNS_CLOSED = {1: 65, 2: 85, 3: 150, 4: 180, 5: 170, 6: 215}
+TABLE_COLUMNS_DRAWER = {1: 55, 2: 65, 3: 100, 4: 115, 5: 110, 6: 150}
 
 
 class ScanThread(QThread):

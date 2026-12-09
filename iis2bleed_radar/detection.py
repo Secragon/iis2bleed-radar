@@ -237,13 +237,13 @@ def assess_response(observation: dict) -> dict:
     if observation.get("error"):
         nemesiis_tier, nemesiis_label = 0, "Check failed"
     elif iis and nemesiis_classic:
-        nemesiis_tier, nemesiis_label = 3, "Review patch"
+        nemesiis_tier, nemesiis_label = 3, "High risk — ASP.NET"
     elif nemesiis_classic:
-        nemesiis_tier, nemesiis_label = 2, "ASP.NET; IIS unconfirmed"
+        nemesiis_tier, nemesiis_label = 2, "Potential risk — IIS unconfirmed"
     elif iis and generic_aspnet:
-        nemesiis_tier, nemesiis_label = 1, "Possible ASP.NET"
+        nemesiis_tier, nemesiis_label = 1, "Possible risk — ASP.NET"
     elif iis:
-        nemesiis_tier, nemesiis_label = 0, "IIS only"
+        nemesiis_tier, nemesiis_label = 0, "IIS detected"
     else:
         nemesiis_tier, nemesiis_label = 0, "Unconfirmed"
 

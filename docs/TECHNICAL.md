@@ -32,6 +32,6 @@ These are prioritization labels. Public HTTP, DNS and TLS responses cannot estab
 
 ## NemesIIS column
 
-The NemesIIS column is independent of the verified HTTP protocol. **Review patch** requires both an IIS header and a classic ASP.NET signal in the observed site responses. **ASP.NET; IIS unconfirmed** has a classic ASP.NET signal but no IIS header. **Possible ASP.NET** has IIS and only a generic `X-Powered-By` hint. **IIS only** and **Unconfirmed** report the absence of stronger clues in the pages checked. If grouped address variants have different evidence, the column uses the strongest observed NemesIIS cue and the details show its source URL.
+The NemesIIS column is independent of the verified HTTP protocol. **High risk — ASP.NET** requires both an IIS header and a classic ASP.NET signal in observed site responses. **Potential risk — IIS unconfirmed** has a classic ASP.NET signal but no IIS header. **Possible risk — ASP.NET** has IIS and only weak ASP.NET evidence, such as a generic `X-Powered-By` header. **IIS detected** and **Unconfirmed** report the absence of stronger clues in the pages checked. If grouped address variants have different evidence, the column uses the strongest observed NemesIIS cue and the details show its source URL. These are review priorities, not patch verdicts.
 
 No public `X-AspNet-Version` value establishes the installed `System.Web.dll` build. All NemesIIS labels require host-side patch verification before a vulnerability or safety conclusion.

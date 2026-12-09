@@ -35,17 +35,17 @@ class SiteGroupingTests(unittest.TestCase):
 
     def test_group_keeps_strongest_nemesiis_observation(self):
         h2 = result("https://owned.example/", tier=2)
-        h2.update(nemesiis_tier=1, nemesiis_label="Possible ASP.NET", evidence=[],
+        h2.update(nemesiis_tier=1, nemesiis_label="Possible risk — ASP.NET", evidence=[],
                   protocols_verified=["H2"], h3_advertised=False)
         framework = result("http://owned.example/")
-        framework.update(nemesiis_tier=3, nemesiis_label="Review patch",
+        framework.update(nemesiis_tier=3, nemesiis_label="High risk — ASP.NET",
                          aspnet_framework=True, aspnet_version="4.0.30319",
                          evidence=[{"signal": "aspnet_framework", "strength": "medium",
                                     "detail": "ASP.NET cookie observed"}])
         grouped = group_site_results([h2, framework])
         self.assertEqual(len(grouped), 1)
         self.assertEqual(grouped[0]["tier"], 2)
-        self.assertEqual(grouped[0]["nemesiis_label"], "Review patch")
+        self.assertEqual(grouped[0]["nemesiis_label"], "High risk — ASP.NET")
         self.assertEqual(grouped[0]["nemesiis_evidence_url"], "http://owned.example/")
         self.assertEqual(MainWindow._row_values(None, grouped[0])[4], "Framework (4.0.30319)")
 

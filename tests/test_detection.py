@@ -44,8 +44,8 @@ class DetectionTests(unittest.TestCase):
         self.assertEqual(result["aspnet_version"], "4.0.30319")
         self.assertEqual(MainWindow._row_values(None, result)[4], "Framework (4.0.30319)")
         self.assertIn("4.0.30319", result["evidence"][2]["detail"])
-        self.assertEqual(result["nemesiis_label"], "Review patch")
-        self.assertEqual(MainWindow._row_values(None, result)[-1], "Review patch")
+        self.assertEqual(result["nemesiis_label"], "High risk — ASP.NET")
+        self.assertEqual(MainWindow._row_values(None, result)[-1], "High risk — ASP.NET")
 
     def test_framework_auth_cookies_from_normal_response(self):
         for cookie in (".ASPXAUTH", ".ASPXANONYMOUS", "__AntiXsrfToken"):
@@ -57,7 +57,7 @@ class DetectionTests(unittest.TestCase):
                     "http_version": "1.1",
                 })
                 self.assertTrue(result["aspnet_framework"])
-                self.assertEqual(result["nemesiis_label"], "Review patch")
+                self.assertEqual(result["nemesiis_label"], "High risk — ASP.NET")
                 self.assertEqual(MainWindow._row_values(None, result)[4], "Framework")
                 self.assertEqual(result["tier"], 1)
 
@@ -69,7 +69,7 @@ class DetectionTests(unittest.TestCase):
             "http_version": "2",
         })
         self.assertFalse(result["aspnet_framework"])
-        self.assertEqual(result["nemesiis_label"], "Possible ASP.NET")
+        self.assertEqual(result["nemesiis_label"], "Possible risk — ASP.NET")
         self.assertEqual(MainWindow._row_values(None, result)[4], "Possible")
 
     def test_classic_error_page_clarifies_nemesiis_without_a_version_header(self):
@@ -80,7 +80,7 @@ class DetectionTests(unittest.TestCase):
             "http_version": "2",
             "html": "<title>Server Error in '/' Application.</title>",
         })
-        self.assertEqual(result["nemesiis_label"], "Review patch")
+        self.assertEqual(result["nemesiis_label"], "High risk — ASP.NET")
         self.assertTrue(result["nemesiis_classic"])
         self.assertEqual(result["aspnet_version"], "")
         self.assertEqual(result["tier"], 2)
@@ -99,10 +99,10 @@ class DetectionTests(unittest.TestCase):
         hidden = assess_response({**observation, "status": 404, "read_page": False})
         titled_article = assess_response({**observation, "status": 200,
                                           "html": "<title>Server Error in '/' Application explained</title>"})
-        self.assertEqual(error["nemesiis_label"], "Possible ASP.NET")
-        self.assertEqual(article["nemesiis_label"], "IIS only")
-        self.assertEqual(hidden["nemesiis_label"], "IIS only")
-        self.assertEqual(titled_article["nemesiis_label"], "IIS only")
+        self.assertEqual(error["nemesiis_label"], "Possible risk — ASP.NET")
+        self.assertEqual(article["nemesiis_label"], "IIS detected")
+        self.assertEqual(hidden["nemesiis_label"], "IIS detected")
+        self.assertEqual(titled_article["nemesiis_label"], "IIS detected")
 
     def test_two_error_markers_confirm_classic_aspnet(self):
         result = assess_response({
@@ -111,7 +111,7 @@ class DetectionTests(unittest.TestCase):
             "headers": {"Server": "Microsoft-IIS/10.0"},
             "html": "<p>invalid webresource request</p><p>System.Web.HttpException</p>",
         })
-        self.assertEqual(result["nemesiis_label"], "Review patch")
+        self.assertEqual(result["nemesiis_label"], "High risk — ASP.NET")
         self.assertTrue(result["nemesiis_classic"])
 
     def test_error_title_on_successful_article_is_not_framework(self):
@@ -121,7 +121,7 @@ class DetectionTests(unittest.TestCase):
             "headers": {"Server": "Microsoft-IIS/10.0"},
             "html": "<title>Server Error in '/' Application.</title>",
         })
-        self.assertEqual(result["nemesiis_label"], "IIS only")
+        self.assertEqual(result["nemesiis_label"], "IIS detected")
 
     def test_handler_path_and_redirect_are_weak_clues(self):
         for extra in ({"url": "https://owned.example/login.aspx"},
@@ -133,7 +133,7 @@ class DetectionTests(unittest.TestCase):
                     "headers": {"Server": "Microsoft-IIS/10.0"},
                     **extra,
                 })
-                self.assertEqual(result["nemesiis_label"], "Possible ASP.NET")
+                self.assertEqual(result["nemesiis_label"], "Possible risk — ASP.NET")
                 self.assertFalse(result["nemesiis_classic"])
 
     def test_framework_header_without_iis_needs_origin_review(self):
@@ -142,7 +142,7 @@ class DetectionTests(unittest.TestCase):
             "headers": {"X-AspNet-Version": "4.0.30319"},
             "http_version": "2",
         })
-        self.assertEqual(result["nemesiis_label"], "ASP.NET; IIS unconfirmed")
+        self.assertEqual(result["nemesiis_label"], "Potential risk — IIS unconfirmed")
 
     def test_mvc_version_is_shown_separately_from_aspnet_version(self):
         result = assess_response({

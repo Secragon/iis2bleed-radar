@@ -22,7 +22,7 @@ from .site_identity import describe_site
 
 
 MAX_BODY = 262_144
-USER_AGENT = "IIS2Bleed-Radar/1.1.1 (passive technology review)"
+USER_AGENT = "IIS2Bleed-Radar/1.1.2 (passive technology review)"
 
 
 class RequestPacer:

@@ -153,7 +153,7 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(visited, ["https://owned.example/", "https://owned.example/login"])
         self.assertTrue(result["aspnet_framework"])
         self.assertEqual(result["aspnet_version"], "4.0.30319")
-        self.assertEqual(result["nemesiis_label"], "Review patch")
+        self.assertEqual(result["nemesiis_label"], "High risk — ASP.NET")
         self.assertTrue(any("on redirect" in item["detail"] for item in result["evidence"]))
         self.assertNotIn("opaque", str(result))
 
@@ -252,7 +252,7 @@ class CollectorTests(unittest.TestCase):
                                   alpn_probe=lambda url: True, crawl=True, max_pages=4)
         self.assertEqual(result["url"], "https://owned.example/")
         self.assertEqual(result["tier"], 2)
-        self.assertEqual(result["nemesiis_label"], "Review patch")
+        self.assertEqual(result["nemesiis_label"], "High risk — ASP.NET")
         self.assertEqual(result["nemesiis_evidence_url"], "https://owned.example/error.aspx")
         self.assertTrue(result["nemesiis_classic"])
 
@@ -270,7 +270,7 @@ class CollectorTests(unittest.TestCase):
             result = collect_site("https://owned.example/", client=client,
                                   alpn_probe=lambda url: False, crawl=True, max_pages=4)
         self.assertEqual(result["tier"], 1)
-        self.assertEqual(result["nemesiis_label"], "Review patch")
+        self.assertEqual(result["nemesiis_label"], "High risk — ASP.NET")
         self.assertEqual(result["aspnet_version"], "4.0.30319")
         self.assertEqual(result["nemesiis_evidence_url"], "https://owned.example/error.aspx")
 
