@@ -18,7 +18,7 @@ Public sources can be incomplete or rate-limited; they do not prove a complete i
 | Classic ASP.NET | Framework or MVC version headers, ASP.NET session cookie, or Web Forms evidence | `X-Powered-By: ASP.NET` alone is weak and does not establish classic ASP.NET. |
 | Web Forms | Rendered `__VIEWSTATE` or `__EVENTVALIDATION` field, postback script, or DNN generator clue | A page without these markers may still use Web Forms elsewhere. Values of hidden fields are not saved as evidence. |
 
-Numeric values from `X-AspNet-Version` and `X-AspNetMvc-Version` are shown separately in the ASP.NET column, details and exports when a response supplies them. The displayed values are server-reported application framework clues; they are not the `HTTP.sys` file version or proof of a Windows security update. An absent version header leaves the version unknown.
+Numeric values from `X-AspNet-Version` and `X-AspNetMvc-Version` are shown separately in the ASP.NET column, details and exports when a response supplies them. The displayed values are server-reported application framework clues; they are not the `HTTP.sys` or `System.Web.dll` file version and cannot prove that the IIS2Bleed or NemesIIS security update is installed. An absent version header leaves the version unknown.
 
 The optional same-site crawl reads bounded ordinary pages, `robots.txt` and `sitemap.xml`, with a limit of 12 pages per endpoint. It does not submit forms or follow redirects outside the entered scope.
 

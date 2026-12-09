@@ -36,7 +36,7 @@ Download from the [latest release](https://github.com/Secragon/iis2bleed-radar/r
 | **IIS detected** | An IIS response was seen, but the affected protocol was not verified on that endpoint. |
 | **Unconfirmed** | The public response did not establish IIS exposure; it does not prove that the origin is unaffected. |
 
-These are **review priorities, not vulnerability verdicts**. A proxy or CDN can hide the origin server and its protocol. Missing headers or page markers can produce an unconfirmed result, and a patched server can still display IIS, HTTP/2 and ASP.NET. A reported ASP.NET version is not a Windows patch version. The scanner cannot read Windows update state or private configuration from a public website. See [the technical guide](docs/TECHNICAL.md) for precise rules.
+These are **review priorities, not vulnerability verdicts**. A proxy or CDN can hide the origin server and its protocol. Missing headers or page markers can produce an unconfirmed result, and a patched server can still display IIS, HTTP/2 and ASP.NET. A reported ASP.NET version is not the Windows or `System.Web.dll` patch version, so it cannot establish NemesIIS patch status. The scanner cannot read Windows update state or private configuration from a public website. See [the technical guide](docs/TECHNICAL.md) for precise rules.
 
 ## Build from source
 

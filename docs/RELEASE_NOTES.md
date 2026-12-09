@@ -1,4 +1,4 @@
-IIS2Bleed Radar 1.0.1 adds server-reported ASP.NET and MVC versions to the ASP.NET column, site details, CSV exports and JSON results. Values come from `X-AspNet-Version` and `X-AspNetMvc-Version` on ordinary pages already read during a scan. A same-site page can supply a version even when the entry page omits it. Missing headers leave the version unknown; these values do not establish Windows patch status.
+IIS2Bleed Radar 1.0.2 keeps the existing ASP.NET labels and appends server-reported versions in parentheses, for example **Framework (4.0.30319)** or **Web Forms (4.0.30319)**. Values come from `X-AspNet-Version` and `X-AspNetMvc-Version` on ordinary pages already read during a scan. They also appear in site details, CSV exports and JSON results. A same-site page can supply a version even when the entry page omits it. Missing headers leave the version unknown; these values do not establish Windows or NemesIIS patch status.
 
 IIS2Bleed Radar is a passive desktop asset discovery and exposure triage tool for CVE-2026-145705.
 

@@ -675,20 +675,17 @@ class MainWindow(QMainWindow):
         mvc_version = result.get("aspnet_mvc_version", "")
         if result["web_forms"]:
             aspnet = "Web Forms"
-            if aspnet_version:
-                aspnet += f" · ASP.NET {aspnet_version}"
-        elif aspnet_version:
-            aspnet = f"ASP.NET {aspnet_version}"
-        elif mvc_version:
-            aspnet = "ASP.NET"
         elif result["aspnet_framework"]:
             aspnet = "Framework"
         elif generic:
             aspnet = "Possible"
         else:
             aspnet = "—"
+        versions = [aspnet_version] if aspnet_version else []
         if mvc_version:
-            aspnet += f" · MVC {mvc_version}" if aspnet != "ASP.NET" else f" MVC {mvc_version}"
+            versions.append(f"MVC {mvc_version}")
+        if versions:
+            aspnet += f" ({'; '.join(versions)})"
         status = result.get("http_status")
         address = result["url"] + (f" [IP {result['connect_ip']}]" if result.get("connect_ip") else "")
         return [address, str(status) if status is not None else "—",
@@ -740,6 +737,9 @@ class MainWindow(QMainWindow):
         lines.extend(f"• {item['detail']} ({item['strength']})" for item in result["evidence"])
         if not result["evidence"]:
             lines.append("• No IIS or ASP.NET evidence on the observed page")
+        if result.get("aspnet_version") or result.get("aspnet_mvc_version"):
+            lines.extend(["", "Reported ASP.NET versions do not establish NemesIIS patch status."
+                          " Confirm the System.Web.dll build on the server."])
         if result.get("error"):
             lines.extend(["", "Error: " + result["error"]])
         lines.extend(["", result["limitation"]])

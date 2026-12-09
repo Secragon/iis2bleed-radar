@@ -42,7 +42,7 @@ class DetectionTests(unittest.TestCase):
         })
         self.assertEqual(result["tier"], 3)
         self.assertEqual(result["aspnet_version"], "4.0.30319")
-        self.assertEqual(MainWindow._row_values(None, result)[4], "ASP.NET 4.0.30319")
+        self.assertEqual(MainWindow._row_values(None, result)[4], "Framework (4.0.30319)")
         self.assertIn("4.0.30319", result["evidence"][2]["detail"])
 
     def test_mvc_version_is_shown_separately_from_aspnet_version(self):
@@ -55,7 +55,7 @@ class DetectionTests(unittest.TestCase):
         })
         self.assertEqual(result["aspnet_mvc_version"], "5.2.9")
         self.assertEqual(MainWindow._row_values(None, result)[4],
-                         "Web Forms · ASP.NET 4.0.30319 · MVC 5.2.9")
+                         "Web Forms (4.0.30319; MVC 5.2.9)")
 
     def test_untrusted_version_value_is_not_displayed(self):
         result = assess_response({
